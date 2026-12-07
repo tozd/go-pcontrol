@@ -271,8 +271,9 @@ func (p *Process) Detach() errors.E {
 // If any of processFds are not open in the process, -1 is used in hostFds for it instead and no
 // error is reported. Duplicated file descriptors have the close-on-exec flag set.
 //
-// You should close hostFds once you do not need them anymore. On error, file descriptors
-// duplicated so far are closed and nil is returned.
+// You should close processFds afterwards if they are not needed anymore in the (attached) process.
+// Same for hostFds in this (host) process. On error, file descriptors duplicated so far are closed
+// in this (host) process and nil is returned.
 func (p *Process) GetFds(processFds []int) (hostFds []int, errE errors.E) { //nolint:nonamedreturns
 	if !p.attached {
 		return nil, errors.WithDetails(ErrProcessNotAttached, "pid", p.Pid)

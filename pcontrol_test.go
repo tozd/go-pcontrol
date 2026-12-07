@@ -1,4 +1,4 @@
-package pcontrol
+package pcontrol_test
 
 import (
 	"fmt"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"gitlab.com/tozd/go/pcontrol"
 )
 
 func TestNewMsghrd(t *testing.T) {
@@ -16,7 +18,7 @@ func TestNewMsghrd(t *testing.T) {
 
 	iov := []byte{1, 2, 3}
 	control := []byte{4, 5, 6}
-	offset, data, err := newMsghrd(42, iov, control)
+	offset, data, err := pcontrol.TestingNewMsghrd(42, iov, control)
 	require.NoError(t, err, "% -+#.1v", err)
 	assert.Equal(t, uint64(22), offset)
 	assert.Equal(t, []byte{
@@ -31,7 +33,7 @@ func TestNewMsghrd(t *testing.T) {
 func TestSysGetpid(t *testing.T) {
 	t.Parallel()
 
-	cmd := exec.Command("/bin/sleep", "infinity")
+	cmd := exec.Command("/bin/sleep", "infinity") //nolint:noctx
 	e := cmd.Start()
 	require.NoError(t, e)
 	t.Cleanup(func() {
@@ -39,13 +41,14 @@ func TestSysGetpid(t *testing.T) {
 		_, _ = cmd.Process.Wait()
 	})
 
-	p := Process{
+	p := pcontrol.Process{
 		Pid: cmd.Process.Pid,
 	}
 	err := p.Attach()
 	require.NoError(t, err, "% -+#.1v", err)
 	t.Cleanup(func() {
-		assert.NoError(t, p.Detach(), "% -+#.1v", err)
+		errE := p.Detach()
+		require.NoError(t, errE, "% -+#.1v", errE)
 	})
 
 	pid, err := p.SysGetpid()
@@ -54,7 +57,7 @@ func TestSysGetpid(t *testing.T) {
 }
 
 func ExampleProcess_SysGetpid() {
-	cmd := exec.Command("/bin/sleep", "infinity")
+	cmd := exec.Command("/bin/sleep", "infinity") //nolint:noctx
 	e := cmd.Start()
 	if e != nil {
 		panic(e)
@@ -62,7 +65,7 @@ func ExampleProcess_SysGetpid() {
 	defer cmd.Process.Wait() //nolint:errcheck
 	defer cmd.Process.Kill() //nolint:errcheck
 
-	p := Process{
+	p := pcontrol.Process{
 		Pid: cmd.Process.Pid,
 	}
 	err := p.Attach()
@@ -122,7 +125,7 @@ func startProcess(t *testing.T) (*exec.Cmd, *os.File, *os.File, *os.File, *os.Fi
 		_ = stderrWriter2.Close()
 	})
 
-	cmd := exec.Command("/bin/bash", "-c", "read; echo end")
+	cmd := exec.Command("/bin/bash", "-c", "read; echo end") //nolint:noctx
 	cmd.Stdin = stdin
 	cmd.Stdout = stdoutWriter1
 	cmd.Stderr = stderrWriter1
@@ -153,13 +156,14 @@ func TestGetFds(t *testing.T) {
 		_ = stderr2.Close()
 	})
 
-	p := Process{
+	p := pcontrol.Process{
 		Pid: cmd.Process.Pid,
 	}
 	err := p.Attach()
 	require.NoError(t, err, "% -+#.1v", err)
 	t.Cleanup(func() {
-		assert.NoError(t, p.Detach(), "% -+#.1v", err)
+		errE := p.Detach()
+		require.NoError(t, errE, "% -+#.1v", errE)
 	})
 
 	hostFds, err := p.GetFds([]int{1, 2})
@@ -167,15 +171,15 @@ func TestGetFds(t *testing.T) {
 	require.Len(t, hostFds, 2)
 	t.Cleanup(func() {
 		for _, fd := range hostFds {
-			os.NewFile(uintptr(fd), "fd").Close()
+			_ = os.NewFile(uintptr(fd), "fd").Close()
 		}
 	})
 
-	equal, err := EqualFds(hostFds[0], int(stdoutWriter1.Fd()))
+	equal, err := pcontrol.EqualFds(hostFds[0], int(stdoutWriter1.Fd()))
 	require.NoError(t, err, "% -+#.1v", err)
 	assert.True(t, equal)
 
-	equal, err = EqualFds(hostFds[1], int(stderrWriter1.Fd()))
+	equal, err = pcontrol.EqualFds(hostFds[1], int(stderrWriter1.Fd()))
 	require.NoError(t, err, "% -+#.1v", err)
 	assert.True(t, equal)
 }
@@ -201,7 +205,7 @@ func TestSetFd(t *testing.T) {
 		_ = stderr2.Close()
 	})
 
-	p := Process{
+	p := pcontrol.Process{
 		Pid: cmd.Process.Pid,
 	}
 	err := p.Attach()
@@ -209,7 +213,8 @@ func TestSetFd(t *testing.T) {
 	attached := true
 	t.Cleanup(func() {
 		if attached {
-			assert.NoError(t, p.Detach(), "% -+#.1v", err)
+			errE := p.Detach()
+			require.NoError(t, errE, "% -+#.1v", errE)
 		}
 	})
 
@@ -218,7 +223,8 @@ func TestSetFd(t *testing.T) {
 	err = p.SetFd(int(stderrWriter2.Fd()), 2)
 	require.NoError(t, err, "% -+#.1v", err)
 
-	require.NoError(t, p.Detach(), "% -+#.1v", err)
+	err = p.Detach()
+	require.NoError(t, err, "% -+#.1v", err)
 	attached = false
 
 	_, _ = stdinWriter.WriteString("\n")

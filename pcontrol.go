@@ -29,10 +29,10 @@ var (
 const (
 	// These errno values are not really meant for user space programs (so they are not defined
 	// in unix package) but we need them as we operate on a lower level and handle them in doSyscall.
-	_ERESTARTSYS           = unix.Errno(512) //nolint: revive,stylecheck
-	_ERESTARTNOINTR        = unix.Errno(513) //nolint: revive,stylecheck
-	_ERESTARTNOHAND        = unix.Errno(514) //nolint: revive,stylecheck
-	_ERESTART_RESTARTBLOCK = unix.Errno(516) //nolint: revive,stylecheck
+	_ERESTARTSYS           = unix.Errno(512) //nolint:revive,staticcheck
+	_ERESTARTNOINTR        = unix.Errno(513) //nolint:revive,staticcheck
+	_ERESTARTNOHAND        = unix.Errno(514) //nolint:revive,staticcheck
+	_ERESTART_RESTARTBLOCK = unix.Errno(516) //nolint:revive,staticcheck
 )
 
 // Errors are returned as negative numbers from syscalls but we compare them as uint64.
@@ -132,6 +132,10 @@ func alignMemory(x uint64) uint64 {
 	return ((x + (memoryAlignmentBytes - 1)) / memoryAlignmentBytes) * memoryAlignmentBytes
 }
 
+// Process is a running process to attach to and call system calls from inside of.
+//
+// Set Pid (and optionally other exported fields) and call Attach before calling
+// other methods. Call Detach when done.
 type Process struct {
 	// Pid of the process to control (and attach to).
 	Pid int
@@ -261,11 +265,11 @@ func (p *Process) GetFds(processFds []int) (hostFds []int, errE errors.E) { //no
 		return nil, errE
 	}
 
-	connection, err := net.Dial("unix", addr)
+	connection, err := net.Dial("unix", addr) //nolint:noctx
 	if err != nil {
 		return nil, errors.WithMessage(err, "net dial")
 	}
-	defer connection.Close()
+	defer connection.Close() //nolint:errcheck
 
 	unixConnection, ok := connection.(*net.UnixConn)
 	if !ok {
@@ -344,11 +348,11 @@ func (p *Process) SetFd(hostFd int, processFd int) (errE errors.E) { //nolint:no
 		return errors.WithMessage(err, "uuid new")
 	}
 	addr := fmt.Sprintf("@dinit-%s.sock", u.String())
-	listen, err := net.Listen("unix", addr)
+	listen, err := net.Listen("unix", addr) //nolint:noctx
 	if err != nil {
 		return errors.WithMessage(err, "net listen")
 	}
-	defer listen.Close()
+	defer listen.Close() //nolint:errcheck
 
 	// SOCK_DGRAM did not work so we use SOCK_STREAM.
 	// See: https://stackoverflow.com/questions/76327509/sending-a-file-descriptor-from-go-to-c
@@ -370,7 +374,7 @@ func (p *Process) SetFd(hostFd int, processFd int) (errE errors.E) { //nolint:no
 	if err != nil {
 		return errors.WithMessage(err, "accept")
 	}
-	defer connection.Close()
+	defer connection.Close() //nolint:errcheck
 
 	unixConnection, ok := connection.(*net.UnixConn)
 	if !ok {
@@ -462,7 +466,7 @@ func (p *Process) freeMemory(address uint64) errors.E {
 	return errors.WithMessage(err, "free memory")
 }
 
-// Getpid invokes getpid syscall in the (attached) process.
+// SysGetpid invokes getpid syscall in the (attached) process.
 func (p *Process) SysGetpid() (int, errors.E) {
 	pid, err := p.doSyscall(true, unix.SYS_GETPID, func(_ uint64) ([]byte, [6]uint64, errors.E) {
 		return nil, [6]uint64{}, nil
@@ -556,10 +560,11 @@ func (p *Process) connectOrBindUnix(call int, name string, fd int, path string) 
 		abstract := false
 		// If it starts with @, it is an abstract unix domain socket.
 		// We change @ to a null character.
-		if p[0] == '@' {
+		switch p[0] {
+		case '@':
 			p[0] = 0
 			abstract = true
-		} else if p[0] == 0 {
+		case 0:
 			abstract = true
 		}
 		// Path field.

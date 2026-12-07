@@ -7,7 +7,8 @@
 
 A Go package that allows you to attach to a running process and call system calls from inside the attached process.
 
-It works on Linux and internally uses ptrace.
+It works on Linux 3.11 or newer and internally uses ptrace. Aborting an active rseq critical section
+of the process when attaching to it requires Linux 5.13 or newer.
 
 It was made for use in [dinit](https://gitlab.com/tozd/dinit) to change stdout and stderr of running processes,
 but maybe it comes handy to somebody else as well.

@@ -1,4 +1,10 @@
 package pcontrol
 
 //nolint:gochecknoglobals
-var TestingNewMsghrd = newMsghrd
+var (
+	TestingNewMsghdr  = newMsghdr
+	TestingKcmpFile   = kcmpFile
+	TestingSameFile   = sameFile
+	TestingListenUnix = listenUnix
+	TestingAcceptFrom = acceptFrom
+)

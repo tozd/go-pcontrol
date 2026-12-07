@@ -10,6 +10,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Go 1.27 or newer is required.
+- Linux 3.11 or newer is required.
+- `Attach` stops all threads of the process (and not just the main thread) until `Detach`.
+- System calls run with all signals but `SIGTRAP` blocked, so signals sent to the process while
+  it is attached are handled after `Detach`.
+- Seccomp filters are suspended for system calls run in the process, if permitted.
+- `EqualFds` compares open file descriptions (using `kcmp`) instead of files. If `kcmp` is not permitted
+  (e.g., by the default seccomp profile of Docker without `CAP_SYS_PTRACE`), it compares files.
+- `SetFd` verifies that the file descriptor has been set.
+- On error, `GetFds` closes file descriptors duplicated so far and returns `nil`.
+- Abstract unix domain socket addresses used by `GetFds` and `SetFd` are `@pcontrol-<pid>-<random>`.
+- Private working memory allocated in the process is not executable anymore.
+
+### Fixed
+
+- Attaching to a multi-threaded process could crash it.
+- Attaching to a process stopped by job control did not finish.
+- An active rseq critical section of the main thread of the process continued after `Detach` instead of being
+  aborted (fixed on Linux 5.13 or newer).
+- `GetFds` and `SetFd` accepted a connection to their abstract unix domain socket from any process,
+  which could then receive file descriptors.
+- `GetFds` and `SetFd` blocked forever if the process could not connect to their abstract unix domain socket.
+- `SetFd` closed the file descriptor it set if it was not open in the process before.
+- `GetFds` returned an internal socket instead of -1 for a file descriptor not open in the process.
+- `SetFd` panicked if no file descriptor was received.
+- `SysBindUnix` and `SysConnectUnix` panicked on an empty or too long path.
+- A short write to process memory returned `ErrUnexpectedRead` instead of `ErrUnexpectedWrite`.
 
 ## [0.4.0] - 2024-09-06
 

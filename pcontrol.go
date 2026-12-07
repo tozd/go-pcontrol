@@ -790,13 +790,11 @@ func (p *Process) prepareMainThread() errors.E {
 	}
 
 	if status.Seccomp != 0 {
-		err := unix.PtraceSetOptions(p.Pid, unix.PTRACE_O_SUSPEND_SECCOMP)
 		// Suspending seccomp filters requires CAP_SYS_ADMIN in the initial user namespace and that this
-		// process itself is not using seccomp, which is often not the case inside containers. We continue
-		// and system calls then run under seccomp filters of the process.
-		if err != nil && p.LogWarnf != nil {
-			p.LogWarnf("unable to suspend seccomp filters of PID %d: %s", p.Pid, err)
-		}
+		// process itself is not using seccomp, which is never the case inside a container with seccomp.
+		// So if suspending fails, we continue without a warning and system calls then run under seccomp
+		// filters of the process.
+		_ = unix.PtraceSetOptions(p.Pid, unix.PTRACE_O_SUSPEND_SECCOMP)
 	}
 
 	regs, errE := getProcessRegs(p.Pid)

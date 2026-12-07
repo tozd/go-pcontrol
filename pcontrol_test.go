@@ -767,6 +767,8 @@ func TestSetFdNotOpen(t *testing.T) {
 func TestSetFdNew(t *testing.T) {
 	t.Parallel()
 
-	out := setFdAndRun(t, "read; echo end >&5", 5)
+	// The process has file descriptors 0, 1, and 2 open. The socket used by SetFd is given file descriptor 3
+	// and the received file descriptor is then given file descriptor 4, the one which we set.
+	out := setFdAndRun(t, "read; echo end >&4", 4)
 	assert.Equal(t, []byte("end\n"), out)
 }
